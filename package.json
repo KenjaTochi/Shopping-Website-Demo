@@ -1,21 +1,21 @@
 {
-  "name": "nodedemo",
+  "name": "shopping-website-demo",
   "version": "1.0.0",
-  "description": "node app ",
+  "description": "Video game controller storefront demo built with Express and vanilla JavaScript",
   "main": "app.js",
   "scripts": {
     "start": "node app.js"
   },
   "repository": {
     "type": "git",
-    "url": ""
+    "url": "https://github.com/KenjaTochi/Shopping-Website-Demo.git"
   },
-  "author": "",
-  "license": "ISC",
+  "author": "Ethan Cox",
+  "license": "MIT",
   "bugs": {
-    "url": ""
+    "url": "https://github.com/KenjaTochi/Shopping-Website-Demo/issues"
   },
-  "homepage": "",
+  "homepage": "https://kenjatochi.github.io/Shopping-Website-Demo/",
   "dependencies": {
     "express": "^4.17.2"
   }
