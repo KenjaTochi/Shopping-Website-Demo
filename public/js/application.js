@@ -5,63 +5,113 @@ class PageModel
         this.currentView = 'main';
         this.currentFilter = null;
         this.currentSearch = null;
+        this.products = [];
+        this.filters = [];
+    }
+
+    loadProducts(callback)
+    {
+        if (this.products.length > 0)
+        {
+            callback();
+            return;
+        }
+
+        fetch('data/products.json')
+            .then((response) =>
+            {
+                if (!response.ok)
+                {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                return response.json();
+            })
+            .then((products) =>
+            {
+                this.products = products;
+                this.filters = this.buildFilters(products);
+                callback();
+            })
+            .catch((error) =>
+            {
+                console.error('Failed to load products:', error);
+            });
+    }
+
+    buildFilters(products)
+    {
+        const filters = [];
+
+        products.forEach((item) =>
+        {
+            item.tags.split(',').map((tag) => tag.trim()).forEach((tag) =>
+            {
+                if (!filters.some((f) => f.name === tag))
+                {
+                    const count = products.filter((p) =>
+                        p.tags.toLowerCase().includes(tag.toLowerCase())
+                    ).length;
+
+                    filters.push({ name: tag, count: count });
+                }
+            });
+        });
+
+        return filters;
     }
 
     getProducts(callback)
     {
-        const xhr = new XMLHttpRequest();
-        xhr.open('GET', '/product', true);
-        xhr.onreadystatechange = function ()
+        this.loadProducts(() =>
         {
-            if (xhr.readyState === 4 && xhr.status === 200)
+            callback(
             {
-                const data = JSON.parse(xhr.responseText);
-                callback(
-                {
-                    products: data.products,
-                    filters: data.filters
-                });
-            }
-        };
-        xhr.send();
+                products: this.products,
+                filters: this.filters
+            });
+        });
     }
 
     getProductsByFilter(filter, callback)
     {
-        const xhr = new XMLHttpRequest();
-        xhr.open('GET', `/product?filter=${encodeURIComponent(filter)}`, true);
-        xhr.onreadystatechange = function ()
+        this.loadProducts(() =>
         {
-            if (xhr.readyState === 4 && xhr.status === 200)
+            const products = this.products.filter((item) =>
+                item.tags.toLowerCase().includes(filter.toLowerCase())
+            );
+
+            callback(
             {
-                const data = JSON.parse(xhr.responseText);
-                callback(
-                {
-                    products: data.products,
-                    filters: data.filters
-                });
-            }
-        };
-        xhr.send();
+                products: products,
+                filters: this.filters
+            });
+        });
     }
 
-    getProductsBySearch(search, callback)
+    getProductsBySearch(searchText, callback)
     {
-        const xhr = new XMLHttpRequest();
-        xhr.open('GET', `/product?search=${encodeURIComponent(search)}`, true);
-        xhr.onreadystatechange = function ()
+        this.loadProducts(() =>
         {
-            if (xhr.readyState === 4 && xhr.status === 200)
+            const lowerSearch = searchText.toLowerCase();
+            const products = this.products.filter((item) =>
+                item.name.toLowerCase().includes(lowerSearch) ||
+                item.longname.toLowerCase().includes(lowerSearch) ||
+                item.shortdesc.toLowerCase().includes(lowerSearch) ||
+                item.longdesc.toLowerCase().includes(lowerSearch) ||
+                item.tags.toLowerCase().includes(lowerSearch)
+            );
+
+            callback(
             {
-                const data = JSON.parse(xhr.responseText);
-                callback(
-                {
-                    products: data.products,
-                    filters: data.filters
-                });
-            }
-        };
-        xhr.send();
+                products: products,
+                filters: this.filters
+            });
+        });
+    }
+
+    getProductById(id)
+    {
+        return this.products.find((p) => String(p.id) === String(id));
     }
 }
 
@@ -136,12 +186,12 @@ class PageView
 
         if (app.pageModel.currentFilter)
         {
-            filtersHtml += `<div><a href="#" class="filter-link remove-filter" onclick="app.removeFilter()">Remove Filter</a></div><br/>`;
+            filtersHtml += `<div><a href="#" class="filter-link remove-filter" onclick="event.preventDefault(); app.removeFilter()">Remove Filter</a></div><br/>`;
         }
 
-        filters.forEach(filter =>
+        filters.forEach((filter) =>
         {
-            filtersHtml += `<div><a href="#" class="filter-link" onclick="app.applyFilter('${filter.name}')">${filter.name}</a> (${filter.count})</div>`;
+            filtersHtml += `<div><a href="#" class="filter-link" onclick="event.preventDefault(); app.applyFilter('${filter.name}')">${filter.name}</a> (${filter.count})</div>`;
         });
 
         this.filterSection.innerHTML = filtersHtml;
@@ -172,14 +222,6 @@ class PageController
         this.pageView = pageView;
 
         this.createMainPage();
-
-        this.pageView.searchInput.addEventListener('keydown', (e) =>
-        {
-            if (e.key === 'Enter')
-            {
-                this.performSearch();
-            }
-        });
     }
 
     createMainPage()
@@ -201,17 +243,11 @@ class PageController
     {
         this.pageModel.currentView = 'product';
 
-        const xhr = new XMLHttpRequest();
-        xhr.open('GET', `/product/${id}/json`, true);
-        xhr.onreadystatechange = () =>
+        const product = this.pageModel.getProductById(id);
+        if (product)
         {
-            if (xhr.readyState === 4 && xhr.status === 200)
-            {
-                const product = JSON.parse(xhr.responseText);
-                this.pageView.createProductPage(product);
-            }
-        };
-        xhr.send();
+            this.pageView.createProductPage(product);
+        }
     }
 
     showMainPage()

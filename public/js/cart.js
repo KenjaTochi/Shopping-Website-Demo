@@ -1,3 +1,54 @@
+const CART_STORAGE_KEY = 'shopping-cart-items';
+
+function parsePrice(price)
+{
+    if (typeof price === 'number')
+    {
+        return price;
+    }
+
+    const parsed = parseFloat(String(price).replace(/[^0-9.]/g, ''));
+    return isNaN(parsed) ? 0 : parsed;
+}
+
+function getCartItems()
+{
+    try
+    {
+        const stored = localStorage.getItem(CART_STORAGE_KEY);
+        const items = stored ? JSON.parse(stored) : [];
+        return Array.isArray(items) ? items : [];
+    }
+    catch (error)
+    {
+        console.error('Failed to read cart:', error);
+        return [];
+    }
+}
+
+function saveCartItems(items)
+{
+    try
+    {
+        localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+    }
+    catch (error)
+    {
+        console.error('Failed to save cart:', error);
+    }
+}
+
+function getCartData()
+{
+    const items = getCartItems();
+    const total = items.reduce((sum, item) =>
+    {
+        return sum + parsePrice(item.price) * (item.quantity || 1);
+    }, 0);
+
+    return { items, total };
+}
+
 function renderCart(cartData)
 {
     const cartItemsContainer = document.getElementById('cart-items');
@@ -57,7 +108,7 @@ function renderCart(cartData)
         };
 
         const priceSpan = document.createElement('span');
-        priceSpan.textContent = `$${item.price.toFixed(2)}`;
+        priceSpan.textContent = `$${parsePrice(item.price).toFixed(2)}`;
         priceSpan.classList.add('item-price');
 
         const removeBtn = document.createElement('button');
@@ -81,7 +132,7 @@ function renderCart(cartData)
         li.appendChild(removeContainer);
 
         const lineTotal = document.createElement('div');
-        lineTotal.textContent = `Total: $${(item.price * item.quantity).toFixed(2)}`;
+        lineTotal.textContent = `Total: $${(parsePrice(item.price) * item.quantity).toFixed(2)}`;
         lineTotal.classList.add('line-total');
         li.appendChild(lineTotal);
 
@@ -95,90 +146,60 @@ function renderCart(cartData)
 
 function loadCart()
 {
-    const xhr = new XMLHttpRequest();
-    xhr.open('GET', '/api/cart', true);
-    xhr.onreadystatechange = function ()
-    {
-        if (xhr.readyState === 4)
-        {
-            if (xhr.status === 200)
-            {
-                const data = JSON.parse(xhr.responseText);
-                renderCart(data);
-            }
-            else
-            {
-                console.error('Load cart error:', xhr.statusText);
-            }
-        }
-    };
-    xhr.send();
+    renderCart(getCartData());
 }
 
-function addProductToCart(productId)
+function addProductToCart(productId, quantity = 1)
 {
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/cart', true);
-    xhr.setRequestHeader('Content-Type', 'application/json');
-    xhr.onreadystatechange = function ()
+    const product = app.pageModel.getProductById(productId);
+    if (!product)
     {
-        if (xhr.readyState === 4)
+        console.error('Product not found:', productId);
+        return;
+    }
+
+    const items = getCartItems();
+    const existing = items.find(item => String(item.id) === String(product.id));
+
+    if (existing)
+    {
+        existing.quantity += quantity;
+    }
+    else
+    {
+        items.push(
         {
-            if (xhr.status === 201 || xhr.status === 409)
-            {
-                loadCart();
-            }
-            else
-            {
-                console.error('Add product error:', xhr.statusText);
-            }
-        }
-    };
-    xhr.send(JSON.stringify({ id: productId }));
+            id: product.id,
+            name: product.name,
+            price: parsePrice(product.price),
+            quantity: quantity
+        });
+    }
+
+    saveCartItems(items);
+    renderCart(getCartData());
 }
 
 function updateCartQuantity(productId, quantity)
 {
-    const xhr = new XMLHttpRequest();
-    xhr.open('PUT', `/api/cart/${productId}`, true);
-    xhr.setRequestHeader('Content-Type', 'application/json');
-    xhr.onreadystatechange = function ()
+    const items = getCartItems();
+    const item = items.find(item => String(item.id) === String(productId));
+
+    if (!item || quantity < 1)
     {
-        if (xhr.readyState === 4)
-        {
-            if (xhr.status === 200)
-            {
-                loadCart();
-            }
-            else
-            {
-                console.error('Update quantity error:', xhr.statusText);
-            }
-        }
-    };
-    xhr.send(JSON.stringify({ quantity }));
+        return;
+    }
+
+    item.quantity = quantity;
+    saveCartItems(items);
+    renderCart(getCartData());
 }
 
 function removeProductFromCart(productId)
 {
-    const xhr = new XMLHttpRequest();
-    xhr.open('DELETE', `/api/cart/${productId}`, true);
-    xhr.onreadystatechange = function ()
-    {
-        if (xhr.readyState === 4)
-        {
-            if (xhr.status === 200)
-            {
-                loadCart();
-            }
-            else
-            {
-                console.error('Remove product error:', xhr.statusText);
-            }
-        }
-    };
-    xhr.send();
+    const items = getCartItems().filter(item => String(item.id) !== String(productId));
+    saveCartItems(items);
+    renderCart(getCartData());
 }
-
 
 loadCart();

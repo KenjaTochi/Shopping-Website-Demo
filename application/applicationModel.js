@@ -10,7 +10,7 @@ class ApplicationModel
 
     initialize()
     {
-        this.products = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'applicationData.json'), 'utf8'));
+        this.products = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'public', 'data', 'products.json'), 'utf8'));
 
         this.filters = [];
 

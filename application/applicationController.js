@@ -7,7 +7,7 @@ class ApplicationController
     constructor(req)
     {
         this.req = req;
-        this.data = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'applicationData.json')));
+        this.data = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'public', 'data', 'products.json')));
         this.model = new ApplicationModel();
     }
 
